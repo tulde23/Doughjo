@@ -138,7 +138,12 @@ history API), so it is explicitly labeled as such in the UI.
 - Installer (`installMode: currentUser`) adds its folder to the user PATH via
   `src-tauri/windows/hooks.nsh`, so `keylo run ... -- doughjo` (and `--allow-command
   doughjo`) can find it by name. Release builds started without secrets re-run
-  themselves under `keylo run` (`keylo::relaunch_through_keylo`, `--via-keylo` stops loops).
+  themselves under `keylo run` (`keylo::relaunch_through_keylo`, `--via-keylo` stops loops),
+  except when Keylo started them as one of its Apps (`keylo launch`, or a shortcut Keylo
+  rewrote; `KEYLO_APP` is set). Then the process already holds a key for that run, `keylo get`
+  / `keylo otp` read the app's secrets with it (no extra prompt), and `keylo_exe()` uses
+  `KEYLO_EXE`, the keylo that started it. Restarting under `keylo run` there made the app exit
+  at once.
 - Debug: `scripts/launch-with-keylo.ps1 -Dev [-Port N]` builds `doughjo.exe`, runs Vite,
   and starts `doughjo` from `target\debug` under Keylo (no Rust hot reload).
 - Sign-in trace: `%APPDATA%\Doughjo\auth.log` (pages, signals, E*TRADE error text; never

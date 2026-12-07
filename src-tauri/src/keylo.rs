@@ -29,6 +29,13 @@ pub struct WebLogin {
 /// The `keylo` executable: PATH first (a GUI app may have a stale PATH), then
 /// the per-user install location.
 fn keylo_exe() -> PathBuf {
+    // Started by `keylo launch`: use the very keylo that started it, whose key this
+    // process holds, rather than whichever one PATH finds first.
+    if started_by_keylo_launch() {
+        if let Some(p) = std::env::var_os("KEYLO_EXE").map(PathBuf::from).filter(|p| p.is_file()) {
+            return p;
+        }
+    }
     #[cfg(windows)]
     {
         let on_path = std::env::var_os("PATH")
@@ -196,6 +203,15 @@ pub fn take_from_env() -> (Option<ApiKeys>, Option<WebLogin>) {
     (api, login)
 }
 
+/// Whether Keylo started this app as one of its Apps (`keylo launch`, or a
+/// shortcut Keylo rewrote). Then this process already holds a key for this run
+/// (KEYLO_ACCESS_KEY) that lets `keylo get` and `keylo otp` read the secrets the
+/// app was given, so it must not restart itself under `keylo run`: that
+/// restart is what made a launch from a rewritten shortcut exit at once.
+fn started_by_keylo_launch() -> bool {
+    std::env::var_os("KEYLO_APP").is_some_and(|v| !v.is_empty())
+}
+
 /// Argument marking a start that came through `keylo run` (stops a relaunch loop).
 pub const VIA_KEYLO_ARG: &str = "--via-keylo";
 
@@ -223,7 +239,7 @@ fn program_for_keylo(me: &std::path::Path) -> String {
 /// Returns (and the app starts normally, falling back to `keylo get`) when
 /// Keylo isn't installed, or refuses or is declined.
 pub fn relaunch_through_keylo(have_secrets: bool) {
-    if cfg!(debug_assertions) || have_secrets || std::env::args().any(|a| a == VIA_KEYLO_ARG) {
+    if cfg!(debug_assertions) || have_secrets || std::env::args().any(|a| a == VIA_KEYLO_ARG) || started_by_keylo_launch() {
         return;
     }
     let Ok(me) = std::env::current_exe() else { return };
