@@ -171,7 +171,7 @@ pub async fn get_request_token(
     let status = resp.status();
     let body = resp.text().await.unwrap_or_default();
     if !status.is_success() {
-        return Err(anyhow!("request_token failed {}: {}", status, body));
+        return Err(anyhow!("request_token failed {}: {}", status, crate::etrade::readable_body(&body)));
     }
     let parsed = parse_token_response(&body);
     Ok(RequestToken {
@@ -225,7 +225,7 @@ pub async fn get_access_token(
     let status = resp.status();
     let body = resp.text().await.unwrap_or_default();
     if !status.is_success() {
-        return Err(anyhow!("access_token failed {}: {}", status, body));
+        return Err(anyhow!("access_token failed {}: {}", status, crate::etrade::readable_body(&body)));
     }
     let parsed = parse_token_response(&body);
     Ok(AccessToken {
@@ -257,7 +257,7 @@ pub async fn renew_access_token(
     let status = resp.status();
     if !status.is_success() {
         let body = resp.text().await.unwrap_or_default();
-        return Err(anyhow!("renew_access_token failed {}: {}", status, body));
+        return Err(anyhow!("renew_access_token failed {}: {}", status, crate::etrade::readable_body(&body)));
     }
     Ok(())
 }

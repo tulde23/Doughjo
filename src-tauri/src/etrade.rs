@@ -46,12 +46,104 @@ async fn signed_get(creds: &Credentials, path: &str, query: &BTreeMap<String, St
     let status = resp.status();
     let body = resp.text().await.unwrap_or_default();
     if !status.is_success() {
-        return Err(anyhow!("E*TRADE {} {}: {}", status, path, body));
+        return Err(anyhow!("E*TRADE {} {}: {}", status, path, readable_body(&body)));
     }
     if body.trim().is_empty() {
         return Ok(Value::Null);
     }
-    serde_json::from_str(&body).map_err(|e| anyhow!("bad JSON from {}: {} — body: {}", path, e, body))
+    serde_json::from_str(&body).map_err(|_| {
+        anyhow!("E*TRADE sent an unexpected reply for {}: {}", path, readable_body(&body))
+    })
+}
+
+/// An E*TRADE response body cut down for an error message. E*TRADE sometimes
+/// answers with a whole HTML page (an outage, a block, a login page); show its
+/// title or text, not the markup. OAuth errors (`oauth_problem=...`) stay intact
+/// so `is_auth_error` still sees them.
+pub(crate) fn readable_body(body: &str) -> String {
+    const MAX: usize = 200;
+    let trimmed = body.trim();
+    let lower = trimmed.to_ascii_lowercase();
+    let looks_html = lower.starts_with("<!doctype") || lower.contains("<html") || lower.contains("<body");
+    let text = if looks_html {
+        let title = lower
+            .find("<title")
+            .and_then(|i| trimmed[i..].find('>').map(|j| i + j + 1))
+            .and_then(|start| lower[start..].find("</title").map(|end| &trimmed[start..start + end]))
+            .map(collapse_ws)
+            .filter(|t| !t.is_empty());
+        let mut text = title.unwrap_or_else(|| collapse_ws(&strip_tags(trimmed)));
+        if text.is_empty() {
+            text = "an error page with no text".into();
+        }
+        if lower.contains("oauth_problem") {
+            text.push_str(" (oauth_problem)");
+        }
+        format!("E*TRADE returned a web page instead of data: {text}")
+    } else {
+        collapse_ws(trimmed)
+    };
+    if text.chars().count() > MAX {
+        format!("{}…", text.chars().take(MAX).collect::<String>())
+    } else {
+        text
+    }
+}
+
+fn strip_tags(html: &str) -> String {
+    // Drop <script>/<style> contents first, then every tag.
+    let mut out = String::with_capacity(html.len());
+    let lower = html.to_ascii_lowercase();
+    let mut i = 0;
+    while i < html.len() {
+        let rest = &lower[i..];
+        if rest.starts_with("<script") || rest.starts_with("<style") {
+            let close = if rest.starts_with("<script") { "</script" } else { "</style" };
+            match rest.find(close).and_then(|c| rest[c..].find('>').map(|g| c + g + 1)) {
+                Some(skip) => i += skip,
+                None => break,
+            }
+        } else if rest.starts_with('<') {
+            match rest.find('>') {
+                Some(g) => {
+                    out.push(' ');
+                    i += g + 1;
+                }
+                None => break,
+            }
+        } else {
+            let ch = html[i..].chars().next().unwrap();
+            out.push(ch);
+            i += ch.len_utf8();
+        }
+    }
+    out.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+}
+
+fn collapse_ws(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+#[cfg(test)]
+mod readable_body_tests {
+    use super::readable_body;
+
+    #[test]
+    fn html_page_becomes_its_title() {
+        let page = "<!DOCTYPE html><html><head><title> Access Denied </title><style>p{}</style></head><body><p>x</p></body></html>";
+        assert_eq!(readable_body(page), "E*TRADE returned a web page instead of data: Access Denied");
+    }
+
+    #[test]
+    fn html_without_title_uses_text() {
+        let page = "<html><body><script>var a=1;</script><h1>Service&nbsp;unavailable</h1></body></html>";
+        assert_eq!(readable_body(page), "E*TRADE returned a web page instead of data: Service unavailable");
+    }
+
+    #[test]
+    fn oauth_text_is_kept() {
+        assert_eq!(readable_body("oauth_problem=token_rejected"), "oauth_problem=token_rejected");
+    }
 }
 
 /// E*TRADE serializes a one-element collection as a bare object instead of an

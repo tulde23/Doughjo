@@ -314,7 +314,111 @@ pub fn set_keylo_login(state: State<AppState>, name: String) -> Result<String, S
     let name = if name.is_empty() { keylo::DEFAULT_LOGIN_SECRET } else { name };
     let storage = state.storage.lock().map_err(|_| "storage lock poisoned")?;
     storage.set_setting(KEYLO_LOGIN_SETTING, name).map_err(err)?;
+    // A login read from the old entry no longer applies.
+    *state.login.lock().map_err(|_| "login lock poisoned")? = None;
     Ok(name.to_string())
+}
+
+/// One Keylo entry's state, for the startup check page.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetupItem {
+    /// "api" | "login" | "otp"
+    pub kind: &'static str,
+    /// The Keylo entry name.
+    pub secret: String,
+    /// "ok" | "missing" | "incomplete" | "unavailable" | "warning" | "unchecked"
+    pub state: &'static str,
+    pub message: String,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetupReport {
+    /// False when something must be fixed before the app can work.
+    pub ok: bool,
+    pub items: Vec<SetupItem>,
+}
+
+/// What a failed Keylo read means: the entry isn't there, it's there but a
+/// field is empty, or Keylo itself wouldn't give it (access revoked, Windows
+/// Hello declined, Keylo not installed).
+fn classify_keylo_error(e: &str) -> &'static str {
+    if e.contains("No secret named") {
+        "missing"
+    } else if e.contains("needs both") || e.contains("has no ") {
+        "incomplete"
+    } else {
+        "unavailable"
+    }
+}
+
+/// Called first at startup: reads both E*TRADE entries from Keylo (the API keys
+/// and the web login), keeps them in memory, and reports each one's state so the
+/// UI can show a setup page instead of failing later. Values already passed in
+/// by `keylo run` aren't read again.
+#[tauri::command]
+pub async fn check_keylo_setup(state: State<'_, AppState>) -> Result<SetupReport, String> {
+    let mut items = Vec::new();
+
+    // API keys (also moves legacy DB keys into Keylo).
+    let api_name = keylo_api_secret(&state);
+    let api = match load_api_keys(state.clone()).await {
+        Ok(true) => SetupItem { kind: "api", secret: api_name, state: "ok", message: String::new() },
+        Ok(false) => SetupItem {
+            kind: "api",
+            secret: api_name.clone(),
+            state: "missing",
+            message: format!("Keylo has no entry named '{api_name}'. Enter your E*TRADE consumer key and secret to create it."),
+        },
+        Err(e) => SetupItem { kind: "api", secret: api_name, state: classify_keylo_error(&e), message: e },
+    };
+    items.push(api);
+
+    // Web login (+ whether an authenticator is set up).
+    let login_name = keylo_login_secret(&state);
+    let cached = state.login.lock().map_err(|_| "login lock poisoned")?.is_some();
+    if cached {
+        items.push(SetupItem { kind: "login", secret: login_name.clone(), state: "ok", message: String::new() });
+        items.push(SetupItem {
+            kind: "otp",
+            secret: login_name,
+            state: "unchecked",
+            message: "Checked when you sign in.".into(),
+        });
+    } else {
+        let n = login_name.clone();
+        let read = tokio::task::spawn_blocking(move || keylo::read_login_and_otp(&n))
+            .await
+            .map_err(err)?;
+        match read {
+            Ok((login, has_otp)) => {
+                *state.login.lock().map_err(|_| "login lock poisoned")? = Some(login);
+                items.push(SetupItem { kind: "login", secret: login_name.clone(), state: "ok", message: String::new() });
+                items.push(if has_otp {
+                    SetupItem { kind: "otp", secret: login_name, state: "ok", message: String::new() }
+                } else {
+                    SetupItem {
+                        kind: "otp",
+                        secret: login_name.clone(),
+                        state: "warning",
+                        message: format!(
+                            "'{login_name}' has no authenticator (totp). E*TRADE asks for a security code, so sign-in will stop and show the E*TRADE window."
+                        ),
+                    }
+                });
+            }
+            Err(e) => items.push(SetupItem {
+                kind: "login",
+                secret: login_name,
+                state: classify_keylo_error(&e),
+                message: format!("Couldn't read your E*TRADE login from Keylo. {e}"),
+            }),
+        }
+    }
+
+    let ok = items.iter().all(|i| matches!(i.state, "ok" | "warning" | "unchecked"));
+    Ok(SetupReport { ok, items })
 }
 
 /// Whole OAuth flow with no pasting: read the E*TRADE login from Keylo, sign in

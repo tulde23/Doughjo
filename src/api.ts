@@ -6,6 +6,7 @@ import type {
   CacheStats,
   Position,
   Quote,
+  SetupReport,
   Transaction,
   TransactionsResult,
   Watchlist,
@@ -25,6 +26,8 @@ export type QuoteEvent =
 export const api = {
   /** Read the API keys from Keylo into memory (moving any old local copy there). */
   loadApiKeys: () => invoke<boolean>("load_api_keys"),
+  /** Startup check: read both E*TRADE entries from Keylo and report each one's state. */
+  checkKeyloSetup: () => invoke<SetupReport>("check_keylo_setup"),
   getAuthStatus: () => invoke<AuthStatus>("get_auth_status"),
   saveCredentials: (consumerKey: string, consumerSecret: string) =>
     invoke<void>("save_credentials", { consumerKey, consumerSecret }),
