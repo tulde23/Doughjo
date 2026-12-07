@@ -1,0 +1,56 @@
+[package]
+name = "doughjo"
+version = "0.1.0"
+description = "Doughjo: E*TRADE transactions, buy/sell points and P&L"
+authors = ["Jason Tully"]
+edition = "2021"
+rust-version = "1.77"
+
+[[bin]]
+name = "doughjo"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2.0", features = [] }
+
+[dependencies]
+tauri = { version = "2.1", features = [] }
+tauri-plugin-shell = "2.0"
+tauri-plugin-dialog = "2.0"
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", features = ["json"] }
+tokio = { version = "1", features = ["full"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+# keyring 3.x ships NO credential-store backend unless a platform feature is
+# enabled. Without `windows-native` the keychain entry is non-persistent, so a
+# fresh encryption key is generated every launch and all previously-encrypted
+# secrets/tokens decrypt to garbage (manifests as oauth signature_invalid /
+# invalid access token after a restart).
+keyring = { version = "3", features = ["windows-native"] }
+dirs = "5"
+anyhow = "1"
+base64 = "0.22"
+url = "2"
+once_cell = "1"
+chrono = { version = "0.4", features = ["serde"] }
+
+# OAuth 1.0a request signing (HMAC-SHA1) + RFC 3986 percent-encoding + nonces.
+hmac = "0.12"
+sha1 = "0.10"
+percent-encoding = "2"
+rand = "0.8"
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+# IO/UI-bound desktop app: opt-level 1 compiles far faster than 3 and is plenty
+# for an HTTP + JSON + WebView app. strip left off so panic backtraces keep
+# function names in crash.log.
+[profile.release]
+opt-level = 1
+codegen-units = 256
+lto = false

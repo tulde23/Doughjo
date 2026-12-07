@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 64 64">
+  <!-- Doughjo mark: gold coin tied with a black belt, white $ on the buckle.
+       Source for `npx tauri icon src-tauri/icons/doughjo.svg`. Mirrors src/components/Logo.tsx. -->
+  <circle cx="32" cy="32" r="30" fill="#F2B53A"/>
+  <path d="M2.42 26.6 H61.58 A30 30 0 0 1 61.58 37.4 H2.42 A30 30 0 0 1 2.42 26.6 Z" fill="#0E0F12"/>
+  <path d="M29 38 L22.5 53.5" stroke="#0E0F12" stroke-width="5" stroke-linecap="round"/>
+  <path d="M35 38 L41.5 53.5" stroke="#0E0F12" stroke-width="5" stroke-linecap="round"/>
+  <rect x="25" y="22.5" width="14" height="19" rx="2.8" fill="#0E0F12" stroke="#F2B53A" stroke-width="1.6"/>
+  <path d="M32 24.8 V39.2" stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round"/>
+  <path d="M35.4 28.4 C34.7 27.1 33.5 26.5 32 26.5 C30 26.5 28.6 27.6 28.6 29.2 C28.6 31 30.3 31.5 32 32 C33.8 32.4 35.4 33.1 35.4 34.9 C35.4 36.5 34 37.5 32 37.5 C30.4 37.5 29.1 36.8 28.4 35.6" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" fill="none"/>
+</svg>

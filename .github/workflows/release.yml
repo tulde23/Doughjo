@@ -1,0 +1,111 @@
+# Builds and publishes Doughjo for Windows on every push to main that changes
+# shipped code, and by hand (Actions -> release -> Run workflow).
+#
+# Version: <major>.<minor> from src-tauri/tauri.conf.json + the run number
+# (see .github/stamp-version.sh), tagged v<version>, published as the latest
+# GitHub release.
+#
+# Release files:
+#   Doughjo_<v>_x64-setup.exe      the installer (per user; adds its folder to PATH)
+#   Doughjo_<v>_x64-setup.exe.sig  its updater signature (minisign)
+#   latest.json                    update manifest the app checks:
+#     https://github.com/tulde23/Doughjo/releases/latest/download/latest.json
+#   SHA256SUMS.txt
+#
+# Secret: TAURI_SIGNING_PRIVATE_KEY, the updater signing key (no password).
+# Its public half is plugins.updater.pubkey in tauri.conf.json; a copy of the
+# private key is in Keylo as ETrade/doughjo-updater-key.
+name: release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.json'
+      - 'vite.config.ts'
+      - 'src/**'
+      - 'src-tauri/**'
+      - '.github/workflows/release.yml'
+      - '.github/stamp-version.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri -> target
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Version
+        run: bash .github/stamp-version.sh
+
+      - name: Install
+        run: npm ci
+
+      - name: Type check and frontend build
+        run: npm run build
+
+      - name: Unit tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Build the installer
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        run: npx tauri build --bundles nsis
+
+      - name: Update manifest
+        run: |
+          mkdir -p out
+          setup="Doughjo_${VERSION}_x64-setup.exe"
+          cp "src-tauri/target/release/bundle/nsis/$setup" "src-tauri/target/release/bundle/nsis/$setup.sig" out/
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION"
+          jq -n --arg v "$VERSION" --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg notes "Built from ${GITHUB_SHA::7}." \
+            --arg url "$base/$setup" --rawfile sig "out/$setup.sig" \
+            '{version: $v, notes: $notes, pub_date: $date, platforms: {
+               "windows-x86_64": {url: $url, signature: ($sig | rtrimstr("\n"))}}}' > out/latest.json
+          cat out/latest.json
+
+      - name: Checksums
+        working-directory: out
+        run: sha256sum * | tee SHA256SUMS.txt
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" out/* \
+            --target "$GITHUB_SHA" \
+            --title "Doughjo $VERSION" \
+            --latest \
+            --notes "Built from $GITHUB_SHA.
+
+          Run Doughjo_${VERSION}_x64-setup.exe (installs for you only, no admin; adds Doughjo to your PATH). Installed copies update themselves from the app.
+
+          Check downloads against SHA256SUMS.txt."

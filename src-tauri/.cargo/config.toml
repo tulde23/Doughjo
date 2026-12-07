@@ -1,0 +1,7 @@
+# Force static CRT linking on Windows so the installed app doesn't depend on
+# the Visual C++ Redistributable being present on the end user's machine.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.i686-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
