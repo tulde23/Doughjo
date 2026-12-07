@@ -2,11 +2,9 @@
 
 ## Project Overview
 
-A native desktop app (Tauri 2 + React) that pulls E\*TRADE account transaction
-history and plots buy/sell points. Modeled structurally on the `go-logviewer` app
-(`D:\Development\RedTeam\rt-go\apps\go-logviewer`) — same Tauri/React/Rust conventions,
-keychain-encrypted secrets, custom SVG charts — but with E\*TRADE domain logic instead
-of Loki/AWS.
+Doughjo is a native desktop app (Tauri 2 + React) that pulls E\*TRADE account
+transaction history and plots buy/sell points, with keychain-encrypted local storage
+and custom SVG charts.
 
 ## Tech Stack
 
@@ -114,7 +112,7 @@ Selectors are heuristics: if E\*TRADE changes its pages, the window just shows u
 - Access tokens expire at midnight US Eastern; 2h inactivity needs renew.
 
 ### Charts
-Custom inline SVG (like go-logviewer's `Sparkline.tsx`) — no charting library, CSP-safe.
+Custom inline SVG — no charting library, CSP-safe.
 The PriceChart line is built from the user's own fill prices (E\*TRADE has no price
 history API), so it is explicitly labeled as such in the UI.
 
