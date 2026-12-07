@@ -9,6 +9,19 @@ export interface AuthStatus {
   connected: boolean;
 }
 
+/** One Keylo entry in the startup check (Rust `SetupItem`). */
+export interface SetupItem {
+  kind: "api" | "login" | "otp";
+  secret: string;
+  state: "ok" | "missing" | "incomplete" | "unavailable" | "warning" | "unchecked";
+  message: string;
+}
+
+export interface SetupReport {
+  ok: boolean;
+  items: SetupItem[];
+}
+
 export interface Account {
   accountId: string;
   accountIdKey: string;

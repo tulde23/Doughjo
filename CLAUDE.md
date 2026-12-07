@@ -61,6 +61,14 @@ Tauri 2 auto-converts. `invoke("fetch_transactions", { accountIdKey, startDate }
 keychain (`keyring` service `doughjo`; the pre-rename `etrade-viewer` key is copied over once). `access_token` and `access_secret` are
 XOR+base64 encrypted at rest. Non-secret columns are cleartext.
 
+Startup runs `check_keylo_setup` (not `load_api_keys` directly): it loads the API keys,
+reads the web login once (cached in `AppState.login`, so sign-in doesn't read it again)
+and notes whether the login has a `totp` field. Any entry missing, with an empty field,
+or refused by Keylo opens `KeyloSetupView` (Retry / Enter API keys / Continue anyway); a
+missing authenticator is only a warning toast. Values Keylo already handed over stay in
+memory: revoking access in Keylo takes effect at the next start. E*TRADE error pages
+are reduced to their title (`etrade::readable_body`), never shown as raw HTML.
+
 The consumer key/secret are NOT in the DB: they live in Keylo (`ETrade/etrade-api-key`, type
 `api_key`: `key_id` = consumer key, `secret` = consumer secret; override the name with
 the `keylo_api_secret` setting). `load_api_keys` (called first at startup) reads them

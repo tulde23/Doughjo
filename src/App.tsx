@@ -7,12 +7,14 @@ import type {
   AuthStatus,
   Position,
   Quote,
+  SetupReport,
   Transaction,
   ViewMode,
   Watchlist,
 } from "./types";
 import { SplashScreen } from "./components/SplashScreen";
 import { ConnectView } from "./components/ConnectView";
+import { KeyloSetupView } from "./components/KeyloSetupView";
 import { AccountPicker } from "./components/AccountPicker";
 import { Toolbar } from "./components/Toolbar";
 import { TransactionsTable } from "./components/TransactionsTable";
@@ -100,6 +102,8 @@ export default function App() {
   const [syncing, setSyncing] = useState(false);
   // Startup-only error (shown on the splash). Runtime notifications go to the snackbar.
   const [bootError, setBootError] = useState<string | null>(null);
+  // Startup check found a Keylo entry missing, empty or refused: show the setup page.
+  const [setup, setSetup] = useState<SetupReport | null>(null);
   const [toast, setToast] = useState<{ msg: string; variant: "info" | "error" } | null>(null);
   const toastTimer = useRef<number | null>(null);
   const [cache, setCache] = useState<{ total: number; earliestMs: number | null; latestMs: number | null }>({
@@ -128,18 +132,28 @@ export default function App() {
   // request. On failure stay on the splash with a retry rather than falling
   // through to the connect screen, which would ask for keys Keylo already has.
   // The splash stays up at least SPLASH_MIN_MS, even when startup is quicker.
+  // A missing, empty or refused Keylo entry stops here on the setup page.
   const boot = useCallback(() => {
     setBootError(null);
+    setSetup(null);
     setSplash(true);
     const minimum = new Promise((r) => window.setTimeout(r, SPLASH_MIN_MS));
-    const ready = api.loadApiKeys().then(() => api.getAuthStatus());
+    const ready = api
+      .checkKeyloSetup()
+      .then(async (report) => ({ report, status: await api.getAuthStatus() }));
     Promise.all([ready, minimum])
-      .then(([s]) => {
+      .then(([{ report, status: s }]) => {
         setStatus(s);
+        if (!report.ok) {
+          setSetup(report);
+        } else {
+          const warn = report.items.find((i) => i.state === "warning");
+          if (warn) showToast(warn.message, "error");
+        }
         setSplash(false);
       })
       .catch((e) => setBootError(String(e)));
-  }, []);
+  }, [showToast]);
   useEffect(boot, [boot]);
 
   // Re-check auth (used after the backend clears an expired token) so the app
@@ -543,8 +557,23 @@ export default function App() {
     return (
       <SplashScreen
         visible={true}
-        status={bootError ?? "Loading your API keys from Keylo…"}
+        status={bootError ?? "Checking your E*TRADE secrets in Keylo…"}
         onRetry={bootError ? boot : undefined}
+      />
+    );
+  }
+
+  if (setup) {
+    return (
+      <KeyloSetupView
+        report={setup}
+        onRetry={boot}
+        onEnterKeys={() => {
+          // The key form lives on the connect screen.
+          setStatus({ ...status, hasCredentials: false, connected: false });
+          setSetup(null);
+        }}
+        onContinue={() => setSetup(null)}
       />
     );
   }

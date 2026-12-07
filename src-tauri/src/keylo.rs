@@ -100,7 +100,14 @@ fn read_fields(name: &str) -> Result<std::collections::HashMap<String, String>, 
 
 /// Username + password of the login secret `name`, in one read (one approval).
 pub fn read_login(name: &str) -> Result<WebLogin, String> {
+    read_login_and_otp(name).map(|(login, _)| login)
+}
+
+/// The login, and whether it has an authenticator (a `totp` field) set up, from
+/// one read.
+pub fn read_login_and_otp(name: &str) -> Result<(WebLogin, bool), String> {
     let mut f = read_fields(name)?;
+    let has_otp = f.get("totp").is_some_and(|v| !v.trim().is_empty());
     let username = f.remove("username");
     let password = f.remove("password");
     let password = password
@@ -113,7 +120,7 @@ pub fn read_login(name: &str) -> Result<WebLogin, String> {
     if username.is_empty() {
         return Err(format!("Keylo secret '{name}' has no username."));
     }
-    Ok(WebLogin { username, password })
+    Ok((WebLogin { username, password }, has_otp))
 }
 
 /// The login's current two-factor code, if Keylo holds its setup key.
