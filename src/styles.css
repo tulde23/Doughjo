@@ -1173,6 +1173,124 @@ button {
   background: var(--text-muted);
 }
 
+/* ── Settings (tabbed) ──────────────────────────────────────────────────── */
+.modal.settings {
+  width: 640px;
+  padding: 20px 20px 22px;
+}
+.settings-body {
+  display: flex;
+  gap: 20px;
+  min-height: 340px;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 130px;
+  flex-shrink: 0;
+}
+.settings-tab {
+  text-align: left;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 13px;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.settings-tab:hover {
+  background: var(--bg-elev);
+  color: var(--text);
+}
+.settings-tab.active {
+  background: var(--bg-elev);
+  color: var(--text);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.settings-pane {
+  flex: 1;
+  min-width: 0;
+}
+.settings-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  font-size: 13px;
+}
+.settings-field-label {
+  width: 70px;
+  color: var(--text-dim);
+}
+.settings-field input {
+  flex: 1;
+  background: var(--bg-elev);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 13px;
+  font-family: var(--font-mono);
+}
+.settings-version {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+}
+.settings-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 6px;
+}
+.settings-link {
+  color: var(--accent);
+  font-size: 13px;
+}
+.settings-note {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+.settings-note-ok {
+  border-left: 3px solid var(--buy);
+}
+.settings-note-new {
+  border-left: 3px solid var(--accent);
+}
+.settings-notes-body {
+  margin-top: 6px;
+  color: var(--text-dim);
+  white-space: pre-wrap;
+  max-height: 120px;
+  overflow: auto;
+}
+.settings-about-tag {
+  color: var(--text-dim);
+  margin: 8px 0 14px;
+}
+.settings-about-facts {
+  display: grid;
+  grid-template-columns: 100px 1fr;
+  gap: 6px 12px;
+  margin: 0 0 14px;
+  font-size: 13px;
+}
+.settings-about-facts dt {
+  color: var(--text-muted);
+}
+.settings-about-facts dd {
+  margin: 0;
+  word-break: break-all;
+}
+
 /* ── P&L summary ─────────────────────────────────────────────────────────── */
 /* Fills the content column so the inner table-wrap can flex-scroll instead of
    the whole page. No margin-bottom — it would push past the content box and

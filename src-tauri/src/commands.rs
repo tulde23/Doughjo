@@ -302,6 +302,18 @@ pub fn get_keylo_login(state: State<AppState>) -> String {
     keylo_login_secret(&state)
 }
 
+/// The Keylo entry holding the API keys (for Settings).
+#[tauri::command]
+pub fn get_keylo_api(state: State<AppState>) -> String {
+    keylo_api_secret(&state)
+}
+
+/// Where Doughjo keeps its database and sign-in log (for Settings → About).
+#[tauri::command]
+pub fn get_data_dir() -> String {
+    crate::storage::app_data_dir().to_string_lossy().into_owned()
+}
+
 #[tauri::command]
 pub fn set_keylo_login(state: State<AppState>, name: String) -> Result<String, String> {
     let name = name.trim();

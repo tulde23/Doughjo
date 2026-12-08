@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { check, type Update } from "@tauri-apps/plugin-updater";
-import { relaunch } from "@tauri-apps/plugin-process";
+import { checkForUpdate, installAndRestart, type Update } from "../updates";
 
 /**
  * Checks GitHub's latest release (latest.json, signature-verified against the
@@ -18,7 +17,7 @@ export function UpdateBanner() {
   useEffect(() => {
     let alive = true;
     const run = () =>
-      check()
+      checkForUpdate()
         .then((u) => alive && u && setUpdate(u))
         .catch(() => {});
     run();
@@ -36,8 +35,7 @@ export function UpdateBanner() {
     setBusy(true);
     setError(null);
     try {
-      await update.downloadAndInstall();
-      await relaunch();
+      await installAndRestart(update);
     } catch (e) {
       setError(String(e));
       setBusy(false);
