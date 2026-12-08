@@ -9,6 +9,8 @@ interface Props {
   onConnected: (status: AuthStatus) => void;
   /** True when consumer key/secret are already saved — skip re-entering them. */
   hasCredentials: boolean;
+  /** Why the automatic sign-in (on the splash) failed, if it did. */
+  initialError?: string | null;
 }
 
 type Step = "credentials" | "verify";
@@ -21,14 +23,16 @@ type Step = "credentials" | "verify";
  * The manual path opens the authorize page in the browser and takes a pasted
  * verification code.
  */
-export function ConnectView({ onConnected, hasCredentials }: Props) {
+export function ConnectView({ onConnected, hasCredentials, initialError }: Props) {
   const [consumerKey, setConsumerKey] = useState("");
   const [consumerSecret, setConsumerSecret] = useState("");
   const [verifier, setVerifier] = useState("");
   const [step, setStep] = useState<Step>("credentials");
   const [authorizeUrl, setAuthorizeUrl] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(
+    initialError ? `Automatic sign-in didn't work: ${initialError}` : null,
+  );
   // When keys are already saved, show one-click reconnect; let the user opt to
   // replace the keys if needed.
   const [editKeys, setEditKeys] = useState(false);

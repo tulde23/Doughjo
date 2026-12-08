@@ -7,6 +7,8 @@ export interface AuthStatus {
   environment: Environment;
   hasCredentials: boolean;
   connected: boolean;
+  /** The user logged out: show the signed-out screen, don't sign in on our own. */
+  signedOut: boolean;
 }
 
 /** One Keylo entry in the startup check (Rust `SetupItem`). */

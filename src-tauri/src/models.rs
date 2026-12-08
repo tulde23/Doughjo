@@ -56,6 +56,8 @@ pub struct AuthStatus {
     pub has_credentials: bool,
     /// True if a usable access token is stored for the active environment.
     pub connected: bool,
+    /// The user logged out (Settings → Disconnect): don't sign in on our own.
+    pub signed_out: bool,
 }
 
 // ── Accounts ─────────────────────────────────────────────────────────────────

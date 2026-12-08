@@ -1013,6 +1013,15 @@ button {
   word-break: break-word;
 }
 
+/* ── Signed-out screen ──────────────────────────────────────────────────── */
+.signed-out-card {
+  text-align: center;
+}
+.signed-out-btn {
+  width: 100%;
+  margin-top: 8px;
+}
+
 /* ── Keylo setup page (startup check) ───────────────────────────────────── */
 .setup-card {
   width: 520px;

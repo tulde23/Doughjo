@@ -61,6 +61,13 @@ Tauri 2 auto-converts. `invoke("fetch_transactions", { accountIdKey, startDate }
 keychain (`keyring` service `doughjo`; the pre-rename `etrade-viewer` key is copied over once). `access_token` and `access_secret` are
 XOR+base64 encrypted at rest. Non-secret columns are cleartext.
 
+Sign-in is automatic: when there's no E*TRADE session, `App.tsx` `autoConnect` runs
+`auto_authorize` on the splash (progress from `auto-auth-status`), at startup and when a
+token expires mid-session. Only a failure opens `ConnectView`, with the error. Logging
+out (Settings → Disconnect) sets the `signed_out` setting (`AuthStatus.signedOut`):
+then nothing signs in on its own, even after a restart, and `SignedOutView` offers Sign
+in / Other sign-in options. A completed sign-in clears it.
+
 Startup runs `check_keylo_setup` (not `load_api_keys` directly): it loads the API keys,
 reads the web login once (cached in `AppState.login`, so sign-in doesn't read it again)
 and notes whether the login has a `totp` field. Any entry missing, with an empty field,
