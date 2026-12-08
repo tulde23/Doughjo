@@ -7,8 +7,8 @@ account transaction history and visualizes **buy/sell points** — both as a
 sortable/filterable transactions table and as a per-symbol chart with green buy /
 red sell markers.
 
-Built in the same mold as the `go-logviewer` app: React 18 + TypeScript + Vite
-frontend, Rust backend, OS-keychain-encrypted secrets.
+Built with a React 18 + TypeScript + Vite frontend, a Rust backend, and
+OS-keychain-encrypted secrets.
 
 ## Features
 
