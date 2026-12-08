@@ -89,6 +89,8 @@ fn main() {
             commands::get_keylo_login,
             commands::load_api_keys,
             commands::check_keylo_setup,
+            commands::get_keylo_api,
+            commands::get_data_dir,
             commands::set_keylo_login,
             commands::disconnect,
             commands::list_accounts,

@@ -28,6 +28,10 @@ export const api = {
   loadApiKeys: () => invoke<boolean>("load_api_keys"),
   /** Startup check: read both E*TRADE entries from Keylo and report each one's state. */
   checkKeyloSetup: () => invoke<SetupReport>("check_keylo_setup"),
+  /** The Keylo entry name holding the API keys. */
+  getKeyloApi: () => invoke<string>("get_keylo_api"),
+  /** Doughjo's data folder (database, sign-in log). */
+  getDataDir: () => invoke<string>("get_data_dir"),
   getAuthStatus: () => invoke<AuthStatus>("get_auth_status"),
   saveCredentials: (consumerKey: string, consumerSecret: string) =>
     invoke<void>("save_credentials", { consumerKey, consumerSecret }),
