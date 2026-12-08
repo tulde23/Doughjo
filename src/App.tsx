@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Channel } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { api, type QuoteEvent } from "./api";
 import type {
   Account,
@@ -15,6 +16,7 @@ import type {
 import { SplashScreen } from "./components/SplashScreen";
 import { ConnectView } from "./components/ConnectView";
 import { KeyloSetupView } from "./components/KeyloSetupView";
+import { SignedOutView } from "./components/SignedOutView";
 import { AccountPicker } from "./components/AccountPicker";
 import { Toolbar } from "./components/Toolbar";
 import { TransactionsTable } from "./components/TransactionsTable";
@@ -104,6 +106,14 @@ export default function App() {
   const [bootError, setBootError] = useState<string | null>(null);
   // Startup check found a Keylo entry missing, empty or refused: show the setup page.
   const [setup, setSetup] = useState<SetupReport | null>(null);
+  // Splash line while signing in automatically.
+  const [splashMsg, setSplashMsg] = useState<string | null>(null);
+  // Why the automatic sign-in failed (shown on the connect screen).
+  const [connectError, setConnectError] = useState<string | null>(null);
+  // Signed out, and the user chose "Other sign-in options".
+  const [connectOpen, setConnectOpen] = useState(false);
+  const connectErrorRef = useRef<string | null>(null);
+  connectErrorRef.current = connectError;
   const [toast, setToast] = useState<{ msg: string; variant: "info" | "error" } | null>(null);
   const toastTimer = useRef<number | null>(null);
   const [cache, setCache] = useState<{ total: number; earliestMs: number | null; latestMs: number | null }>({
@@ -133,14 +143,37 @@ export default function App() {
   // through to the connect screen, which would ask for keys Keylo already has.
   // The splash stays up at least SPLASH_MIN_MS, even when startup is quicker.
   // A missing, empty or refused Keylo entry stops here on the setup page.
+  // Not signed in to E*TRADE but the keys are there: sign in hands-free while the
+  // splash shows (progress from the backend's auto-auth-status events). Only a
+  // failure lands on the connect screen, with the error shown there.
+  // After a logout (s.signedOut) it only runs when the user asks (`force`).
+  const autoConnect = useCallback(async (s: AuthStatus, force = false): Promise<AuthStatus> => {
+    if (s.connected || !s.hasCredentials || (s.signedOut && !force)) return s;
+    setSplashMsg("Signing in to E*TRADE…");
+    const un = await listen<string>("auto-auth-status", (e) => setSplashMsg(e.payload));
+    try {
+      const next = await api.autoAuthorize();
+      setConnectError(null);
+      return next;
+    } catch (e) {
+      setConnectError(String(e));
+      return s;
+    } finally {
+      un();
+      setSplashMsg(null);
+    }
+  }, []);
+
   const boot = useCallback(() => {
     setBootError(null);
     setSetup(null);
     setSplash(true);
     const minimum = new Promise((r) => window.setTimeout(r, SPLASH_MIN_MS));
-    const ready = api
-      .checkKeyloSetup()
-      .then(async (report) => ({ report, status: await api.getAuthStatus() }));
+    const ready = api.checkKeyloSetup().then(async (report) => {
+      const s = await api.getAuthStatus();
+      // A setup problem goes to the setup page; don't try to sign in first.
+      return { report, status: report.ok ? await autoConnect(s) : s };
+    });
     Promise.all([ready, minimum])
       .then(([{ report, status: s }]) => {
         setStatus(s);
@@ -153,14 +186,33 @@ export default function App() {
         setSplash(false);
       })
       .catch((e) => setBootError(String(e)));
-  }, [showToast]);
+  }, [showToast, autoConnect]);
   useEffect(boot, [boot]);
 
-  // Re-check auth (used after the backend clears an expired token) so the app
-  // routes to the connect screen automatically.
+  // Re-check auth (used after the backend clears an expired token). Signs in
+  // again on the splash; the connect screen only shows if that fails. After a
+  // failed attempt it doesn't retry on its own (no loop of sign-in windows).
+  const signingIn = useRef(false);
   const refreshAuth = useCallback(() => {
-    api.getAuthStatus().then(setStatus).catch(() => {});
-  }, []);
+    if (signingIn.current) return;
+    api
+      .getAuthStatus()
+      .then(async (s) => {
+        if (s.connected || !s.hasCredentials || s.signedOut || connectErrorRef.current || signingIn.current) {
+          setStatus(s);
+          return;
+        }
+        signingIn.current = true;
+        setSplash(true);
+        try {
+          setStatus(await autoConnect(s));
+        } finally {
+          setSplash(false);
+          signingIn.current = false;
+        }
+      })
+      .catch(() => {});
+  }, [autoConnect]);
 
   // Load accounts once connected.
   const loadAccounts = useCallback(async () => {
@@ -557,7 +609,7 @@ export default function App() {
     return (
       <SplashScreen
         visible={true}
-        status={bootError ?? "Checking your E*TRADE secrets in Keylo…"}
+        status={bootError ?? splashMsg ?? "Checking your E*TRADE secrets in Keylo…"}
         onRetry={bootError ? boot : undefined}
       />
     );
@@ -578,8 +630,36 @@ export default function App() {
     );
   }
 
+  if (!status.connected && status.signedOut && status.hasCredentials && !connectOpen && !connectError) {
+    return (
+      <SignedOutView
+        onSignIn={async () => {
+          signingIn.current = true;
+          setSplash(true);
+          try {
+            setStatus(await autoConnect(status, true));
+          } finally {
+            setSplash(false);
+            signingIn.current = false;
+          }
+        }}
+        onOtherOptions={() => setConnectOpen(true)}
+      />
+    );
+  }
+
   if (!status.connected) {
-    return <ConnectView onConnected={setStatus} hasCredentials={status.hasCredentials} />;
+    return (
+      <ConnectView
+        onConnected={(s) => {
+          setConnectError(null);
+          setConnectOpen(false);
+          setStatus(s);
+        }}
+        hasCredentials={status.hasCredentials}
+        initialError={connectError}
+      />
+    );
   }
 
   const selectedAccount = accounts.find((a) => a.accountIdKey === selected);

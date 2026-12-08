@@ -109,15 +109,7 @@ pub(crate) fn read_credentials(state: &State<AppState>) -> Result<Credentials, S
 
 #[tauri::command]
 pub fn get_auth_status(state: State<AppState>) -> Result<AuthStatus, String> {
-    let storage = state.storage.lock().map_err(|_| "storage lock poisoned")?;
-    let env = storage.active_environment();
-    let has_credentials = consumer_keys(&state)?.is_some();
-    let connected = storage.get_token(env).map_err(err)?.is_some();
-    Ok(AuthStatus {
-        environment: env.as_str().to_string(),
-        has_credentials,
-        connected,
-    })
+    get_auth_status_inner(&state)
 }
 
 /// Save new API keys: they go into Keylo (never the local DB) and are held in
@@ -281,6 +273,8 @@ async fn complete_authorization_inner(
         storage
             .save_token(pending.env, &at.token, &at.token_secret)
             .map_err(err)?;
+        // Signed in again: automatic sign-in is back on.
+        storage.set_setting(SIGNED_OUT_SETTING, "0").map_err(err)?;
     }
     {
         let mut guard = state.pending.lock().map_err(|_| "pending lock poisoned")?;
@@ -474,20 +468,28 @@ pub fn disconnect(state: State<AppState>) -> Result<AuthStatus, String> {
         let storage = state.storage.lock().map_err(|_| "storage lock poisoned")?;
         let env = storage.active_environment();
         storage.delete_token(env).map_err(err)?;
+        // Remembered across restarts: no automatic sign-in until the user signs in.
+        storage.set_setting(SIGNED_OUT_SETTING, "1").map_err(err)?;
     }
     get_auth_status(state)
 }
 
+/// Set by `disconnect`, cleared by a completed sign-in. While set the app
+/// doesn't sign in on its own.
+const SIGNED_OUT_SETTING: &str = "signed_out";
+
 /// Non-command variant so other commands can reuse it without re-borrowing.
 fn get_auth_status_inner(state: &State<AppState>) -> Result<AuthStatus, String> {
+    let has_credentials = consumer_keys(state)?.is_some();
     let storage = state.storage.lock().map_err(|_| "storage lock poisoned")?;
     let env = storage.active_environment();
-    let has_credentials = consumer_keys(state)?.is_some();
     let connected = storage.get_token(env).map_err(err)?.is_some();
+    let signed_out = storage.get_setting(SIGNED_OUT_SETTING).ok().flatten().as_deref() == Some("1");
     Ok(AuthStatus {
         environment: env.as_str().to_string(),
         has_credentials,
         connected,
+        signed_out,
     })
 }
 
